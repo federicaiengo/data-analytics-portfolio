@@ -51,6 +51,16 @@ python -m unittest discover -s projects/csv-data-quality-audit/tests -v
 
 Negative cases cover duplicate/ambiguous headers, invalid dates, row-width errors, malformed quoting, source immutability, data minimization and atomic report output. A dedicated CI workflow runs **only on the assigned Windows home self-hosted runner**, never a GitHub-hosted runner and never from an untrusted pull request.
 
+### Verified regression evidence — 30 November 2026
+
+[GitHub Actions run 46431092201](https://github.com/federicaiengo/data-analytics-portfolio/actions/runs/46431092201) completed successfully on the dedicated Windows runner at merge commit [`db42c89`](https://github.com/federicaiengo/data-analytics-portfolio/commit/db42c89b998f56662c58f635f76d1aa35423da0c).
+
+- All 19 regression tests passed, including malformed unquoted and closing quotes, valid escaped quotes, CRLF and multiline fields, and a final record without a newline.
+- Two CLI executions on the same fictional fixture left the source SHA-256 unchanged and produced byte-identical JSON reports.
+- The expected six records read, five analyzed and eight overlapping observations were asserted.
+
+This evidence concerns controlled synthetic input and the tested CSV contract; it does not establish correctness for all encodings, arbitrary CSV dialects, production-scale data, or legal compliance.
+
 ### Exit codes
 
 - `0`: audit completed. Issues may still exist; inspect the JSON report.
