@@ -130,6 +130,15 @@ def assert_money(value, expected):
 
 def main():
     con = duckdb.connect(":memory:")
+    original_model_views = set()
+
+    def create_model_view(con, name, sql):
+        # Record original-model views only; the staging compatibility alias
+        # is deliberately created through create_view directly.
+        assert name not in original_model_views, f"Duplicate model view: {name}"
+        create_view(con, name, sql)
+        original_model_views.add(name)
+
     try:
         con.execute("""
         CREATE TABLE raw_orders (
@@ -266,7 +275,7 @@ def main():
         # The strict bridge allows only explicitly counted TRY_TO_* casts and
         # source() replacements; original repository SQL remains unchanged.
         for model_name in STAGING_SPEC:
-            create_view(con, model_name, render_original_staging(model_name))
+            create_model_view(con, model_name, render_original_staging(model_name))
         assert con.execute(
             "SELECT typeof(order_purchase_timestamp) FROM stg_orders "
             "WHERE order_id='SYN-001'"
@@ -291,13 +300,13 @@ def main():
         # stage relation; the financial model reads the SAME staging view.
         create_view(con, "synthetic_stg_orders", "SELECT * FROM stg_orders")
 
-        create_view(con, "int_order_items_summary",
+        create_model_view(con, "int_order_items_summary",
                     exact_model_sql("int_order_items_summary.sql",
                                     {"stg_order_items": "stg_order_items"}))
-        create_view(con, "int_order_payments_summary",
+        create_model_view(con, "int_order_payments_summary",
                     exact_model_sql("int_order_payments_summary.sql",
                                     {"stg_order_payments": "stg_order_payments"}))
-        create_view(con, "int_order_financial_reconciliation",
+        create_model_view(con, "int_order_financial_reconciliation",
                     exact_model_sql(
                         "int_order_financial_reconciliation.sql", {
                             "stg_orders": "stg_orders",
@@ -305,24 +314,24 @@ def main():
                             "int_order_payments_summary": "int_order_payments_summary",
                         },
                     ))
-        create_view(con, "int_order_reviews_summary",
+        create_model_view(con, "int_order_reviews_summary",
                     exact_model_sql(
                         "int_order_reviews_summary.sql",
                         {"stg_order_reviews": "stg_order_reviews"},
                     ))
-        create_view(con, "int_orders_lifecycle", load_full_refresh_sql())
-        create_view(con, "integrated_fct_orders",
+        create_model_view(con, "int_orders_lifecycle", load_full_refresh_sql())
+        create_model_view(con, "integrated_fct_orders",
                     render_exact_refs(FACT, {
                         "int_orders_lifecycle": "int_orders_lifecycle",
                         "int_order_financial_reconciliation": "int_order_financial_reconciliation",
                         "int_order_reviews_summary": "int_order_reviews_summary",
                     }))
-        create_view(con, "integrated_fct_order_items",
+        create_model_view(con, "integrated_fct_order_items",
                     render_exact_refs(FACT_ITEMS, {"stg_order_items": "stg_order_items"}))
-        create_view(con, "integrated_dim_date", render_dim_date())
-        create_view(con, "integrated_monthly_mart", render_mart())
-        create_view(con, "integrated_customer_reviews_mart", render_customer_reviews_mart())
-        create_view(con, "integrated_delivery_operations_mart", render_delivery_mart())
+        create_model_view(con, "integrated_dim_date", render_dim_date())
+        create_model_view(con, "integrated_monthly_mart", render_mart())
+        create_model_view(con, "integrated_customer_reviews_mart", render_customer_reviews_mart())
+        create_model_view(con, "integrated_delivery_operations_mart", render_delivery_mart())
 
         # Assert every *connected* model's grain, not just the last table.
         item = records(con, "int_order_items_summary", "order_id")
@@ -646,7 +655,25 @@ def main():
         assert records(con, "integrated_customer_reviews_mart", "year_month") == review_mart
         assert records(con, "integrated_delivery_operations_mart", "year_month") == delivery_mart
 
-        print("PASS: 14 original SQL models chained from synthetic RAW through item fact and three monthly marts.")
+        expected_model_views = {
+            "stg_orders", "stg_order_items", "stg_order_payments", "stg_order_reviews",
+            "int_order_items_summary",
+            "int_order_payments_summary",
+            "int_order_financial_reconciliation",
+            "int_order_reviews_summary",
+            "int_orders_lifecycle",
+            "integrated_fct_orders",
+            "integrated_fct_order_items",
+            "integrated_dim_date",
+            "integrated_monthly_mart",
+            "integrated_customer_reviews_mart",
+            "integrated_delivery_operations_mart",
+        }
+        assert original_model_views == expected_model_views, (
+            f"Original-model inventory drift: {original_model_views ^ expected_model_views}"
+        )
+        print(f"PASS: {len(original_model_views)} original SQL models chained from synthetic RAW "
+              "through both facts, calendar dimension and three monthly marts.")
         print("PASS: 8 orders / 2 months; finance, reviews, lifecycle and all three monthly marts verified.")
         print("PASS: item-fact compound grain, including allowed orphan row, and original order-fact grain.")
         print("PASS: original 2/3 vs policy-excluded 1/2 February delivery punctuality distinguished.")
