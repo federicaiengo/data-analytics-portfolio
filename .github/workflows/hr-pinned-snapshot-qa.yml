@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/hr-pinned-snapshot-qa.yml'
       - 'projects/hr-analytics-employee-attrition/python/regenerate_pinned_snapshot.py'
+      - 'projects/hr-analytics-employee-attrition/.gitattributes'
 permissions:
   contents: read
 concurrency:
@@ -29,6 +30,9 @@ jobs:
           if /I not "%RUNNER_OS%"=="Windows" exit /b 1
           if /I not "%RUNNER_NAME%"=="federica-portfolio-pc" exit /b 1
           echo PASS: dedicated Federica Windows portfolio runner
+          rem Re-materialize only the canonical generated CSVs from tracked Git blobs.
+          git checkout-index --force -- data/clean/employee_attrition_clean.csv excel/hr_dashboard_group_metrics.csv || exit /b 1
+          git check-attr text eol -- data/clean/employee_attrition_clean.csv excel/hr_dashboard_group_metrics.csv || exit /b 1
           set "PYTHONNOUSERSITE=1"
           set "PYTHON_CMD="
           python -c "import sys; assert (3,11) <= sys.version_info[:2] < (3,14)" 2>nul
