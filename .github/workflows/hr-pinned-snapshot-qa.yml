@@ -1,0 +1,36 @@
+name: HR pinned snapshot — regeneration QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hr-pinned-snapshot-qa.yml'
+      - 'projects/hr-analytics-employee-attrition/python/regenerate_pinned_snapshot.py'
+permissions:
+  contents: read
+concurrency:
+  group: hr-pinned-snapshot-qa
+  cancel-in-progress: false
+jobs:
+  regenerate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Windows, X64, federica-home]
+    defaults:
+      run:
+        shell: bash
+        working-directory: projects/hr-analytics-employee-attrition
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preserve historical full-source regressions
+        run: python -m unittest discover -s tests -v
+      - name: Test targeted numeric rewriting and fail-closed package comparison
+        run: python python/regenerate_pinned_snapshot.py --self-test
+      - name: Regenerate and verify historical workbook outside repository
+        run: |
+          output="$RUNNER_TEMP/hr-snapshot-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.xlsx"
+          python python/regenerate_pinned_snapshot.py --output "$output"
+          git diff --exit-code -- excel data
+          rm -- "$output"
