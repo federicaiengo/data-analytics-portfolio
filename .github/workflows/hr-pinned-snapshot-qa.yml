@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/hr-pinned-snapshot-qa.yml'
       - 'projects/hr-analytics-employee-attrition/python/regenerate_pinned_snapshot.py'
+      - 'projects/hr-analytics-employee-attrition/python/run_git_blob_qa.py'
       - 'projects/hr-analytics-employee-attrition/.gitattributes'
 permissions:
   contents: read
@@ -30,9 +31,6 @@ jobs:
           if /I not "%RUNNER_OS%"=="Windows" exit /b 1
           if /I not "%RUNNER_NAME%"=="federica-portfolio-pc" exit /b 1
           echo PASS: dedicated Federica Windows portfolio runner
-          rem Re-materialize only the canonical generated CSVs from tracked Git blobs.
-          git checkout-index --force -- data/clean/employee_attrition_clean.csv excel/hr_dashboard_group_metrics.csv || exit /b 1
-          git check-attr text eol -- data/clean/employee_attrition_clean.csv excel/hr_dashboard_group_metrics.csv || exit /b 1
           set "PYTHONNOUSERSITE=1"
           set "PYTHON_CMD="
           python -c "import sys; assert (3,11) <= sys.version_info[:2] < (3,14)" 2>nul
@@ -52,9 +50,5 @@ jobs:
           :python_ready
           rem Standard library only, no Bash, no PowerShell or policy changes.
           %PYTHON_CMD% -c "import sys; print('Existing local Python:', sys.version)" || exit /b 1
-          %PYTHON_CMD% -m unittest discover -s tests -v || exit /b 1
-          %PYTHON_CMD% python/regenerate_pinned_snapshot.py --self-test || exit /b 1
-          %PYTHON_CMD% -c "import sys,tempfile,subprocess,hashlib; from pathlib import Path; script=Path('python/regenerate_pinned_snapshot.py'); temporary=tempfile.TemporaryDirectory(prefix='hr-regeneration-'); root=Path(temporary.name); a=root/'candidate.xlsx'; b=root/'repeat.xlsx'; subprocess.run([sys.executable,str(script),'--output',str(a)],check=True); subprocess.run([sys.executable,str(script),'--output',str(b)],check=True); assert a.read_bytes()==b.read_bytes(),'Non-deterministic snapshot'; print('PASS: repeated XLSX regeneration byte-identical; SHA256',hashlib.sha256(a.read_bytes()).hexdigest()); temporary.cleanup()" || exit /b 1
-          git diff --exit-code -- excel data || exit /b 1
-          echo PASS: original tracked workbook and sources unchanged
+          %PYTHON_CMD% python/run_git_blob_qa.py || exit /b 1
           exit /b 0
