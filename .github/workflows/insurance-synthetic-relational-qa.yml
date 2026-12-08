@@ -1,0 +1,55 @@
+name: Insurance independent synthetic relational QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/insurance-synthetic-relational-qa.yml'
+      - 'projects/insurance-claims-analytics/python/synthetic_relational_benchmark.py'
+permissions:
+  contents: read
+concurrency:
+  group: insurance-synthetic-relational-qa
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Windows, X64, federica-home]
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: cmd
+        working-directory: projects/insurance-claims-analytics
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run independent fictional benchmark using existing Python
+        run: |
+          @echo off
+          setlocal
+          if /I not "%RUNNER_OS%"=="Windows" exit /b 1
+          if /I not "%RUNNER_NAME%"=="federica-portfolio-pc" exit /b 1
+          set "PYTHONNOUSERSITE=1"
+          set "PYTHONDONTWRITEBYTECODE=1"
+          set "PYTHON_CMD="
+          python -c "import sys,sqlite3; assert (3,11) <= sys.version_info[:2] < (3,14); assert sqlite3.sqlite_version_info >= (3,37)" 2>nul
+          if not errorlevel 1 (
+            set "PYTHON_CMD=python"
+            goto :python_ready
+          )
+          for %%V in (3.13 3.12 3.11) do (
+            py -%%V -c "import sys,sqlite3; assert (3,11) <= sys.version_info[:2] < (3,14); assert sqlite3.sqlite_version_info >= (3,37)" 2>nul
+            if not errorlevel 1 (
+              set "PYTHON_CMD=py -%%V"
+              goto :python_ready
+            )
+          )
+          echo ERROR: Existing compatible Python and SQLite unavailable
+          exit /b 1
+          :python_ready
+          %PYTHON_CMD% -c "import sys,sqlite3; print('Python:',sys.version,'SQLite:',sqlite3.sqlite_version)" || exit /b 1
+          %PYTHON_CMD% python/synthetic_relational_benchmark.py || exit /b 1
+          git diff --exit-code -- . || exit /b 1
+          echo PASS: tracked insurance project unchanged
+          exit /b 0
