@@ -100,3 +100,5 @@ jobs:
         run: python projects/ecommerce-revenue-operations-analytics/local_validation/check_reconciliation_contract_guards.py
       - name: Test two-connection synthetic DuckDB snapshot and write conflicts
         run: python projects/ecommerce-revenue-operations-analytics/local_validation/check_local_concurrent_transactions.py
+      - name: Test independent SQLite order grain and missingness contracts
+        run: python projects/ecommerce-revenue-operations-analytics/local_validation/order_grain_check.py
