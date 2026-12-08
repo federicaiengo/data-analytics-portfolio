@@ -129,3 +129,12 @@ python python/verify_public_kpis.py --input tests/fixtures/synthetic_insurance_c
 The 11 Python tests passed locally on 16 October 2026 using exact GitHub source blob hashes. These are fixture-level software tests, **not** a fresh validation of the historical dataset. The script reports `NOT_RUN` for the historical baseline unless `--check-historical-baseline` is explicitly specified with an authorized, comparable input. Missing raw input is reported as `SOURCE UNAVAILABLE`, not as a failed insurance claim reconciliation.
 
 Remaining work: establish defensible data licensing/synthetic provenance, inspect any historical repository copies and Tableau/public derivative exports, and restore end-to-end reproducibility only using data approved for distribution. Avoid introducing personal-looking sample rows to solve this gap.
+
+
+## Independent synthetic relational benchmark — 8 December 2026
+
+The [new standard-library SQLite benchmark](python/synthetic_relational_benchmark.py) uses eight invented claims, four fictional agents and three fictional vendors. Its unit is fictional minor units, not an actual currency or loss. The three historical raw tables are not read or reconstructed. The fixture includes zero amounts, repeated valid amounts, an inclusive 50,000-unit threshold, nullable vendor references and unused dimension members. It validates foreign keys, strict typing, count/value reconciliation, transactional rollback and deterministic reporting. [Dedicated Windows QA run 48098762612](https://github.com/federicaiengo/data-analytics-portfolio/actions/runs/48098762612) completed successfully: 16/16 new tests, Python 3.13.14, SQLite 3.50.4; canonical report SHA-256 `d300fd08d857576382bcf5b88521b13517211beddbd379abaa5bead138cce27d`. The 11 earlier synthetic software tests remain separate historical evidence. This does not certify PostgreSQL, Tableau, source licensing, historical metrics or production performance.
+
+```bash
+python python/synthetic_relational_benchmark.py
+```
