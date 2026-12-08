@@ -138,3 +138,12 @@ The [new standard-library SQLite benchmark](python/synthetic_relational_benchmar
 ```bash
 python python/synthetic_relational_benchmark.py
 ```
+
+
+### Scale and independent reconciliation — 8 December 2026
+
+The [scale extension](python/synthetic_scale_benchmark.py) generates 128, 4,096 and 32,768 independent fictional claims with 64 agents and 32 vendors. It compares all five SQL groupings to a separate Python oracle and verifies every claim-grain joined tuple, including optional vendor references. Eleven new tests cover scale, determinism, missing/altered records, balanced amount corruption, dimension drift and other edge cases. [Run 48114649568](https://github.com/federicaiengo/data-analytics-portfolio/actions/runs/48114649568) completed successfully: 16/16 original relational and 11/11 new scale tests; repeated scale reports were byte-identical (SHA-256 `3b81c171fef04a11d9d5e03400594619ab1762c14bd26f655a50e29630980f12`). These are synthetic correctness checks, not a performance benchmark, PostgreSQL/Tableau execution or a historical 10,000-claim validation. No historical input was read.
+
+```bash
+python python/synthetic_scale_benchmark.py
+```
