@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/insurance-synthetic-relational-qa.yml'
       - 'projects/insurance-claims-analytics/python/synthetic_relational_benchmark.py'
+      - 'projects/insurance-claims-analytics/python/synthetic_scale_benchmark.py'
 permissions:
   contents: read
 concurrency:
@@ -50,6 +51,7 @@ jobs:
           :python_ready
           %PYTHON_CMD% -c "import sys,sqlite3; print('Python:',sys.version,'SQLite:',sqlite3.sqlite_version)" || exit /b 1
           %PYTHON_CMD% python/synthetic_relational_benchmark.py || exit /b 1
+          %PYTHON_CMD% python/synthetic_scale_benchmark.py || exit /b 1
           git diff --exit-code -- . || exit /b 1
           echo PASS: tracked insurance project unchanged
           exit /b 0
