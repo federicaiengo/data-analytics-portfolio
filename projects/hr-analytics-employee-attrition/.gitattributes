@@ -1,0 +1,4 @@
+# Deterministic generated CSVs use LF on every checkout.
+# Raw source and original XLSX remain untouched; their provenance uses original bytes.
+data/clean/employee_attrition_clean.csv text eol=lf
+excel/hr_dashboard_group_metrics.csv text eol=lf
